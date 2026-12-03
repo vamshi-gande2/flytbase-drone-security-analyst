@@ -73,7 +73,33 @@ def build_report(output_path: Path | None = None) -> Path:
         new_y="NEXT",
         align="L",
     )
-    pdf.set_y(82)
+    pdf.set_y(78)
+
+    pdf.set_fill_color(241, 245, 249)
+    pdf.set_draw_color(203, 213, 225)
+    pdf.rect(10, 78, 190, 22, style="FD")
+    pdf.set_xy(13, 81)
+    pdf.set_font("Helvetica", "B", 9.5)
+    pdf.set_text_color(15, 23, 42)
+    pdf.cell(0, 5, "Project Submission Links", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(13)
+    pdf.set_font("Helvetica", "", 9)
+    pdf.cell(
+        0,
+        5,
+        "Private GitHub Repository: https://github.com/vamshi-gande2/flytbase-drone-security-analyst (Collaborator: assignments@flytbase.com)",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_x(13)
+    pdf.cell(
+        0,
+        5,
+        "Live Deployed Dashboard: https://flytbase-drone-security-vamshi.streamlit.app/",
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_y(104)
 
     pdf.section_title("1. Problem Understanding & Proposed Solution")
     pdf.body_text(
