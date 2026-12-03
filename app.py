@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -64,10 +65,10 @@ def build_property_map(orch: SecurityOrchestrator) -> go.Figure:
         )
         fig.add_annotation(
             x=z.center_x,
-            y=z.center_y + z.radius_m * 0.65,
-            text=f"<b>{z.name}</b>" + (" (RESTRICTED)" if z.is_restricted else ""),
+            y=z.center_y + z.radius_m * 0.72,
+            text=f"<b>{z.name}</b>" + (" *" if z.is_restricted else ""),
             showarrow=False,
-            font=dict(size=10, color="#ef4444" if z.is_restricted else "#e2e8f0"),
+            font=dict(size=9, color="#fca5a5" if z.is_restricted else "#cbd5e1"),
         )
 
     # CCTV cameras
@@ -133,13 +134,13 @@ def build_property_map(orch: SecurityOrchestrator) -> go.Figure:
         )
 
     fig.update_layout(
-        title="Property Security Map (1000m x 1000m Bounded Simulation)",
+        title=dict(text="Property Security Map (1000m x 1000m, * = Restricted)", x=0.0, y=0.97),
         xaxis=dict(title="East-West (meters)", range=[-30, 1030]),
         yaxis=dict(title="South-North (meters)", range=[-30, 1030], scaleanchor="x", scaleratio=1),
-        height=520,
-        margin=dict(l=20, r=20, t=50, b=20),
+        height=540,
+        margin=dict(l=20, r=20, t=55, b=95),
         template="plotly_dark",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        legend=dict(orientation="h", yanchor="top", y=-0.16, xanchor="center", x=0.5),
     )
     return fig
 
@@ -149,13 +150,15 @@ def render_overview(orch: SecurityOrchestrator) -> None:
     counts = orch.db.get_counts()
     latest_tel = orch.db.get_latest_telemetry()
 
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-    c1.metric("Indexed Frames", counts["frames"])
-    c2.metric("Logged Events", counts["events"])
-    c3.metric("Security Alerts", counts["alerts"], delta=f"{counts['critical_alerts']} critical", delta_color="inverse")
-    c4.metric("CCTV Incidents", counts["cctv_incidents"])
-    c5.metric("Drone Missions", counts["drone_missions"])
-    c6.metric(
+    r1_c1, r1_c2, r1_c3 = st.columns(3)
+    r1_c1.metric("Indexed Frames", counts["frames"])
+    r1_c2.metric("Logged Events", counts["events"])
+    r1_c3.metric("Security Alerts", counts["alerts"], delta=f"{counts['critical_alerts']} critical", delta_color="inverse")
+
+    r2_c1, r2_c2, r2_c3 = st.columns(3)
+    r2_c1.metric("CCTV Incidents", counts["cctv_incidents"])
+    r2_c2.metric("Drone Missions", counts["drone_missions"])
+    r2_c3.metric(
         "Drone Battery",
         f"{latest_tel['battery_pct']}%" if latest_tel else "N/A",
         delta=latest_tel["status"] if latest_tel else "DOCKED",
@@ -254,12 +257,14 @@ def render_telemetry(orch: SecurityOrchestrator) -> None:
 
     df = pd.DataFrame(tel)
     latest = tel[-1]
-    m1, m2, m3, m4, m5 = st.columns(5)
+    m1, m2, m3 = st.columns(3)
     m1.metric("Drone ID", latest["drone_id"])
-    m2.metric("Zone", latest["location"])
-    m3.metric("Altitude", f"{latest['altitude_m']} m")
-    m4.metric("Speed", f"{latest['speed_mps']} m/s")
-    m5.metric("Battery", f"{latest['battery_pct']}%")
+    m2.metric("Current Zone", latest["location"])
+    m3.metric("Battery", f"{latest['battery_pct']}%")
+    m4, m5, m6 = st.columns(3)
+    m4.metric("Altitude", f"{latest['altitude_m']} m")
+    m5.metric("Speed", f"{latest['speed_mps']} m/s")
+    m6.metric("Status", latest["status"])
 
     c1, c2 = st.columns(2)
     with c1:
@@ -395,7 +400,7 @@ def render_alerts(orch: SecurityOrchestrator) -> None:
 
         for al in alerts:
             with st.container(border=True):
-                c1, c2 = st.columns([4, 1])
+                c1, c2 = st.columns([4, 1.4])
                 c1.markdown(f"**[{al['severity']}] `{al['alert_id']}`** — `{al['rule_name']}` @ **{al['location']}** (`{al['timestamp']}`)")
                 c1.write(al["event_details"])
                 c1.caption(f"Recommended Action: {al['recommended_action']}")
@@ -477,7 +482,7 @@ def render_cctv_and_dispatch(orch: SecurityOrchestrator) -> None:
                 x_end="Finish",
                 y="Task",
                 color="Task",
-                title=f"Concurrent Execution Timeline for Latest Incident ({latest_inc['incident_id']})",
+                title=f"Concurrent Timeline ({latest_inc['incident_id']})",
                 template="plotly_dark",
             )
             st.plotly_chart(fig_gantt, use_container_width=True)
@@ -548,9 +553,9 @@ def render_chatbot(orch: SecurityOrchestrator) -> None:
         "Summarize today's security events.",
         "What objects were in the video?",
     ]
-    s_cols = st.columns(3)
+    s_cols = st.columns(2)
     for idx, q in enumerate(suggestions):
-        if s_cols[idx % 3].button(q, key=f"sug_{idx}", use_container_width=True):
+        if s_cols[idx % 2].button(q, key=f"sug_{idx}", use_container_width=True):
             st.session_state.pending_question = q
 
     for msg in st.session_state.chat_messages:
@@ -579,17 +584,24 @@ def render_daily_summary(orch: SecurityOrchestrator) -> None:
     summary_data = json.loads(orch.agent.tools["generate_incident_summary"].invoke({}))
     st.success(f"**1-Sentence Daily Summary:** {summary_data['one_sentence_summary']}")
 
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = st.columns(2)
     c1.metric("Total Events", summary_data["total_events"])
     c2.metric("Vehicle Sightings", summary_data["vehicle_events"])
+    c3, c4 = st.columns(2)
     c3.metric("Person Detections", summary_data["person_events"])
     c4.metric("High/Critical Alerts", summary_data["high_or_critical_alerts"])
 
     st.subheader("SQLite Frame Indexing Scalability Benchmark")
     bench_size = st.slider("Number of simulated frames to index", min_value=500, max_value=10000, value=5000, step=500)
     if st.button("Run Scalability Benchmark"):
-        with st.spinner(f"Indexing {bench_size} simulated frames into SQLite + FTS5..."):
-            bench = orch.run_scale_benchmark(num_frames=bench_size)
+        with st.spinner(f"Indexing {bench_size} simulated frames into isolated SQLite + FTS5..."):
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                bench_orch = SecurityOrchestrator(
+                    db_path=Path(tmp_dir) / "scale_benchmark.db",
+                    use_real_vlm=False,
+                    render_images=False,
+                )
+                bench = bench_orch.run_scale_benchmark(num_frames=bench_size)
         st.success("Benchmark completed!")
         b1, b2, b3 = st.columns(3)
         b1.metric("Batch Insert Time", f"{bench['batch_insert_ms']} ms", delta=f"{bench['frames_indexed']} frames")
